@@ -124,7 +124,7 @@ test("parseMix recovers a valid document and falls back on garbage", () => {
     masterVolume: 0.8,
     lastPreset: "cafe",
     sounds: { rain: { enabled: true, volume: 0.4 } }
-  }))
+  }), Catalog)
   assert.equal(parsed.playing, true)
   assert.equal(parsed.masterVolume, 0.8)
   assert.equal(parsed.lastPreset, "cafe")
@@ -140,16 +140,36 @@ test("parseMix drops unknown and custom sound ids", () => {
       "../x": { enabled: true, volume: 1 },
       "custom:lo-fi": { enabled: true, volume: 0.5 }
     }
-  }))
+  }), Catalog)
   assert.equal(parsed.sounds.rain.volume, 0.2)
   assert.equal(parsed.sounds["../x"], undefined)
   assert.equal(parsed.sounds["custom:lo-fi"], undefined)
 })
 
+test("parseMix rejects oversized documents before walking sounds", () => {
+  const huge = "x".repeat(Mix.maxMixText() + 1)
+  assert.deepEqual(Mix.parseMix(huge, Catalog), Mix.emptyMix())
+})
+
+test("parseMix only copies catalog voices from a crowded sounds object", () => {
+  const sounds = { rain: { enabled: true, volume: 0.4 } }
+  for (let i = 0; i < 40; i++) sounds["junk-" + i] = { enabled: true, volume: 1 }
+  const parsed = Mix.parseMix(JSON.stringify({ playing: true, sounds }), Catalog)
+  assert.equal(parsed.playing, true)
+  assert.equal(parsed.sounds.rain.volume, 0.4)
+  assert.equal(Object.keys(parsed.sounds).length, 1)
+  assert.equal(parsed.sounds["junk-0"], undefined)
+})
+
+test("parseMix drops oversized lastPreset names", () => {
+  const parsed = Mix.parseMix(JSON.stringify({ lastPreset: "x".repeat(200) }), Catalog)
+  assert.equal(parsed.lastPreset, "")
+})
+
 test("serializeMix round-trips through parseMix", () => {
   let mix = Mix.applyPreset(Mix.emptyMix(), "cafe", Catalog)
   mix = Mix.setMasterVolume(mix, 0.6)
-  const again = Mix.parseMix(Mix.serializeMix(mix))
+  const again = Mix.parseMix(Mix.serializeMix(mix), Catalog)
   assert.equal(again.playing, true)
   assert.equal(again.lastPreset, "cafe")
   assert.equal(again.masterVolume, 0.6)

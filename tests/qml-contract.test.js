@@ -32,6 +32,12 @@ test("service owns playback, mix persistence, and the single IPC target", () => 
   assert.match(src, /function togglePlay\(\): void/)
   assert.match(src, /function toggle\(\): void/)
   assert.match(src, /applyVolumeChange/)
+  assert.match(src, /preload: false/)
+  assert.match(src, /head/)
+  assert.match(src, /maxMixBytes/)
+  assert.match(src, /mixReloadGate/)
+  assert.doesNotMatch(src, /onFileChanged: reload\(\)/)
+  assert.doesNotMatch(src, /parseMix\(text\(\)\)/)
 })
 
 test("bar widget hosts the panel without a second IPC handler", () => {

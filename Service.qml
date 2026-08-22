@@ -32,6 +32,7 @@ Item {
   readonly property real masterVolume: mix ? mix.masterVolume : 1
   readonly property var wash: Ambiance.washFromMix(mix, Catalog)
   readonly property bool mixing: playing && activeCount > 0
+  readonly property int maxMixBytes: Mix.maxMixText()
 
   function pluginDirFromUrl(url) {
     var text = String(url || "")
@@ -64,6 +65,20 @@ Item {
   function persist() {
     if (applyingFile) return
     persistTimer.restart()
+  }
+
+  function scheduleMixReload() {
+    if (applyingFile || persistTimer.running) return
+    mixReloadGate.restart()
+  }
+
+  function applyMixFromText(raw, ok) {
+    if (persistTimer.running) return
+    applyingFile = true
+    if (!ok || !Mix.isMixTextSafe(raw)) mix = Mix.emptyMix()
+    else mix = Mix.parseMix(raw, Catalog)
+    applyingFile = false
+    syncPlayerIds()
   }
 
   function syncPlayerIds() {
@@ -171,11 +186,37 @@ Item {
     onTriggered: mixFile.setText(Mix.serializeMix(root.mix) + "\n")
   }
 
+  Timer {
+    id: mixReloadGate
+    interval: 250
+    onTriggered: {
+      if (root.applyingFile || persistTimer.running) return
+      if (mixReadProc.running) {
+        mixReloadGate.restart()
+        return
+      }
+      mixReadProc.running = true
+    }
+  }
+
   Process {
     id: ensureDirs
     command: ["mkdir", "-p", root.stateDir]
     running: true
-    onExited: mixFile.reload()
+    onExited: root.scheduleMixReload()
+  }
+
+  Process {
+    id: mixReadProc
+    running: false
+    command: ["head", "-c", String(root.maxMixBytes + 1), root.statePath]
+    stdout: StdioCollector {
+      id: mixReadOut
+      waitForEnd: true
+    }
+    onExited: function(code) {
+      root.applyMixFromText(String(mixReadOut.text || ""), code === 0)
+    }
   }
 
   Process {
@@ -193,21 +234,11 @@ Item {
   FileView {
     id: mixFile
     path: root.statePath
+    preload: false
     watchChanges: true
     atomicWrites: true
     printErrors: false
-    onLoaded: {
-      root.applyingFile = true
-      root.mix = Mix.parseMix(text())
-      root.applyingFile = false
-      root.syncPlayerIds()
-    }
-    onLoadFailed: {
-      root.applyingFile = true
-      root.mix = Mix.emptyMix()
-      root.applyingFile = false
-    }
-    onFileChanged: reload()
+    onFileChanged: root.scheduleMixReload()
   }
 
   Instantiator {

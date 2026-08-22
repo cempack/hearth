@@ -1,8 +1,20 @@
+var MAX_MIX_TEXT = 8192
+var MAX_SOUND_KEYS = 32
+var MAX_PRESET_NAME = 64
+
+function maxMixText() {
+  return MAX_MIX_TEXT
+}
+
+function isMixTextSafe(text) {
+  return String(text || "").length <= MAX_MIX_TEXT
+}
+
 function cloneMix(mix) {
   return {
     playing: mix.playing === true,
     masterVolume: clampVolume(mix.masterVolume),
-    lastPreset: typeof mix.lastPreset === "string" ? mix.lastPreset : "",
+    lastPreset: clampLastPreset(mix.lastPreset),
     sounds: cloneSounds(mix.sounds)
   }
 }
@@ -10,13 +22,24 @@ function cloneMix(mix) {
 function cloneSounds(sounds) {
   var out = {}
   if (!sounds || typeof sounds !== "object") return out
+  var n = 0
   for (var id in sounds) {
     if (!Object.prototype.hasOwnProperty.call(sounds, id)) continue
+    if (n >= MAX_SOUND_KEYS) break
+    if (!isSafeMixSoundId(id)) continue
     var row = sounds[id]
     if (!row || typeof row !== "object") continue
     out[id] = { enabled: row.enabled === true, volume: clampVolume(row.volume) }
+    n++
   }
   return out
+}
+
+function clampLastPreset(value) {
+  if (typeof value !== "string") return ""
+  if (value.length === 0 || value.length > MAX_PRESET_NAME) return ""
+  if (!isSafeMixSoundId(value)) return ""
+  return value
 }
 
 function emptyMix() {
@@ -128,10 +151,32 @@ function activeSoundIds(mix) {
   return enabledSoundIds(mix)
 }
 
-function parseMix(text) {
+function catalogSoundIds(catalog) {
+  var ids = []
+  var list = catalog && typeof catalog.builtins === "function" ? catalog.builtins() : []
+  for (var i = 0; i < list.length && ids.length < MAX_SOUND_KEYS; i++) {
+    var id = list[i] && list[i].id
+    if (id && isSafeMixSoundId(id)) ids.push(id)
+  }
+  return ids
+}
+
+function parseLastPreset(value, catalog) {
+  var name = clampLastPreset(value)
+  if (!name) return ""
+  if (catalog && typeof catalog.presetById === "function") {
+    var preset = catalog.presetById(name)
+    return preset ? preset.id : ""
+  }
+  return name
+}
+
+function parseMix(text, catalog) {
+  var src = String(text || "")
+  if (src.length > MAX_MIX_TEXT) return emptyMix()
   var raw = null
   try {
-    raw = JSON.parse(String(text || ""))
+    raw = JSON.parse(src)
   } catch (e) {
     return emptyMix()
   }
@@ -139,12 +184,12 @@ function parseMix(text) {
   var mix = emptyMix()
   mix.playing = raw.playing === true
   mix.masterVolume = raw.masterVolume === undefined ? 1 : clampVolume(raw.masterVolume)
-  mix.lastPreset = typeof raw.lastPreset === "string" ? raw.lastPreset : ""
+  mix.lastPreset = parseLastPreset(raw.lastPreset, catalog)
   mix.sounds = {}
   var sounds = raw.sounds && typeof raw.sounds === "object" ? raw.sounds : {}
-  for (var id in sounds) {
-    if (!Object.prototype.hasOwnProperty.call(sounds, id)) continue
-    if (!isSafeMixSoundId(id)) continue
+  var ids = catalogSoundIds(catalog)
+  for (var i = 0; i < ids.length; i++) {
+    var id = ids[i]
     var row = sounds[id]
     if (!row || typeof row !== "object") continue
     mix.sounds[id] = { enabled: row.enabled === true, volume: clampVolume(row.volume) }
@@ -178,6 +223,8 @@ if (typeof module !== "undefined") {
     enabledSoundIds: enabledSoundIds,
     activeSoundIds: activeSoundIds,
     parseMix: parseMix,
-    serializeMix: serializeMix
+    serializeMix: serializeMix,
+    maxMixText: maxMixText,
+    isMixTextSafe: isMixTextSafe
   }
 }
