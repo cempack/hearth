@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.cempack.hearth",
+  "name": "Hearth",
+  "version": "0.1.0",
+  "author": "Elliot Moreau",
+  "license": "MIT",
+  "description": "Mix Blanket's ambient loops from the Omarchy bar.",
+  "kinds": ["service", "bar-widget"],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Hearth",
+    "description": "Mix looping ambient sounds from the bar.",
+    "category": "Audio",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
