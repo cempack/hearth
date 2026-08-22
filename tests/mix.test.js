@@ -192,11 +192,16 @@ test("mixReadArgv wraps head -c in timeout with a kill-after deadline", () => {
   assert.deepEqual(Mix.mixReadArgv("-mix.json", Mix.maxMixText()), [])
 })
 
+function makeFifo(fifoPath) {
+  const made = spawnSync("mkfifo", [fifoPath])
+  assert.equal(made.status, 0, "mkfifo should create " + fifoPath)
+}
+
 test("mixGuardArgv rejects a FIFO and accepts a regular file", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hearth-mix-"))
   const fifo = path.join(dir, "fifo.json")
   const file = path.join(dir, "mix.json")
-  fs.mkfifoSync(fifo)
+  makeFifo(fifo)
   fs.writeFileSync(file, "{\"playing\":false}\n")
   try {
     const fifoArgv = Mix.mixGuardArgv(fifo)
@@ -213,7 +218,7 @@ test("mixGuardArgv rejects a FIFO and accepts a regular file", () => {
 test("mixReadArgv exits on a FIFO instead of blocking", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hearth-mix-"))
   const fifo = path.join(dir, "mix.json")
-  fs.mkfifoSync(fifo)
+  makeFifo(fifo)
   const argv = Mix.mixReadArgv(fifo, Mix.maxMixText())
   const started = Date.now()
   const result = spawnSync(argv[0], argv.slice(1), { timeout: 8000, encoding: "utf8" })
