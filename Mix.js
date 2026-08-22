@@ -1,9 +1,43 @@
 var MAX_MIX_TEXT = 8192
 var MAX_SOUND_KEYS = 32
 var MAX_PRESET_NAME = 64
+var MIX_READ_DEADLINE_SEC = 2
 
 function maxMixText() {
   return MAX_MIX_TEXT
+}
+
+function mixReadDeadlineSec() {
+  return MIX_READ_DEADLINE_SEC
+}
+
+function isSafeMixPath(value) {
+  var text = String(value || "")
+  if (text === "") return false
+  if (text.charAt(0) === "-") return false
+  if (text.indexOf("\0") !== -1 || text.indexOf("\n") !== -1) return false
+  return true
+}
+
+function mixGuardArgv(path) {
+  if (!isSafeMixPath(path)) return []
+  return ["test", "-f", String(path)]
+}
+
+function mixReadArgv(path, maxBytes) {
+  if (!isSafeMixPath(path)) return []
+  var n = typeof maxBytes === "number" ? maxBytes : MAX_MIX_TEXT
+  if (!isFinite(n) || n < 0) n = MAX_MIX_TEXT
+  return [
+    "timeout",
+    "--kill-after=1s",
+    String(MIX_READ_DEADLINE_SEC) + "s",
+    "head",
+    "-c",
+    String(Math.floor(n) + 1),
+    "--",
+    String(path)
+  ]
 }
 
 function isMixTextSafe(text) {
@@ -225,6 +259,9 @@ if (typeof module !== "undefined") {
     parseMix: parseMix,
     serializeMix: serializeMix,
     maxMixText: maxMixText,
-    isMixTextSafe: isMixTextSafe
+    isMixTextSafe: isMixTextSafe,
+    mixReadDeadlineSec: mixReadDeadlineSec,
+    mixGuardArgv: mixGuardArgv,
+    mixReadArgv: mixReadArgv
   }
 }

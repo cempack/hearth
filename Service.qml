@@ -17,6 +17,7 @@ Item {
   property var playerIds: []
   property bool mpvAvailable: false
   property bool applyingFile: false
+  property bool mixReloadPending: false
   property string lastError: ""
 
   readonly property string home: Quickshell.env("HOME") || ""
@@ -67,8 +68,16 @@ Item {
     persistTimer.restart()
   }
 
+  function mixReadBusy() {
+    return mixReadGuard.running || mixReadProc.running
+  }
+
   function scheduleMixReload() {
     if (applyingFile || persistTimer.running) return
+    if (mixReadBusy()) {
+      mixReloadPending = true
+      return
+    }
     mixReloadGate.restart()
   }
 
@@ -79,6 +88,13 @@ Item {
     else mix = Mix.parseMix(raw, Catalog)
     applyingFile = false
     syncPlayerIds()
+  }
+
+  function finishMixRead(raw, ok) {
+    applyMixFromText(raw, ok)
+    if (!mixReloadPending) return
+    mixReloadPending = false
+    scheduleMixReload()
   }
 
   function syncPlayerIds() {
@@ -191,11 +207,11 @@ Item {
     interval: 250
     onTriggered: {
       if (root.applyingFile || persistTimer.running) return
-      if (mixReadProc.running) {
-        mixReloadGate.restart()
+      if (root.mixReadBusy()) {
+        root.mixReloadPending = true
         return
       }
-      mixReadProc.running = true
+      mixReadGuard.running = true
     }
   }
 
@@ -207,15 +223,32 @@ Item {
   }
 
   Process {
+    id: mixReadGuard
+    running: false
+    command: Mix.mixGuardArgv(root.statePath)
+    onExited: function(code) {
+      if (code !== 0) {
+        root.finishMixRead("", false)
+        return
+      }
+      if (root.applyingFile || persistTimer.running || mixReadProc.running) {
+        root.mixReloadPending = true
+        return
+      }
+      mixReadProc.running = true
+    }
+  }
+
+  Process {
     id: mixReadProc
     running: false
-    command: ["head", "-c", String(root.maxMixBytes + 1), root.statePath]
+    command: Mix.mixReadArgv(root.statePath, root.maxMixBytes)
     stdout: StdioCollector {
       id: mixReadOut
       waitForEnd: true
     }
     onExited: function(code) {
-      root.applyMixFromText(String(mixReadOut.text || ""), code === 0)
+      root.finishMixRead(String(mixReadOut.text || ""), code === 0)
     }
   }
 

@@ -36,8 +36,13 @@ test("service owns playback, mix persistence, and the single IPC target", () => 
   assert.match(src, /head/)
   assert.match(src, /maxMixBytes/)
   assert.match(src, /mixReloadGate/)
+  assert.match(src, /mixReadGuard/)
+  assert.match(src, /mixGuardArgv/)
+  assert.match(src, /mixReadArgv/)
+  assert.match(src, /mixReloadPending/)
   assert.doesNotMatch(src, /onFileChanged: reload\(\)/)
   assert.doesNotMatch(src, /parseMix\(text\(\)\)/)
+  assert.doesNotMatch(src, /if \(mixReadProc\.running\) \{\s*mixReloadGate\.restart/)
 })
 
 test("bar widget hosts the panel without a second IPC handler", () => {

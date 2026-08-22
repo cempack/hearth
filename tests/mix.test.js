@@ -1,5 +1,9 @@
 const test = require("node:test")
 const assert = require("node:assert/strict")
+const { spawnSync } = require("node:child_process")
+const fs = require("node:fs")
+const os = require("node:os")
+const path = require("node:path")
 const Mix = require("../Mix.js")
 const Catalog = require("../Catalog.js")
 
@@ -164,6 +168,80 @@ test("parseMix only copies catalog voices from a crowded sounds object", () => {
 test("parseMix drops oversized lastPreset names", () => {
   const parsed = Mix.parseMix(JSON.stringify({ lastPreset: "x".repeat(200) }), Catalog)
   assert.equal(parsed.lastPreset, "")
+})
+
+test("mixGuardArgv is test -f on a single path argument", () => {
+  assert.deepEqual(Mix.mixGuardArgv("/tmp/hearth/mix.json"), ["test", "-f", "/tmp/hearth/mix.json"])
+  assert.deepEqual(Mix.mixGuardArgv(""), [])
+  assert.deepEqual(Mix.mixGuardArgv("-mix.json"), [])
+  assert.deepEqual(Mix.mixGuardArgv("/tmp/mix.json\n/etc/passwd"), [])
+})
+
+test("mixReadArgv wraps head -c in timeout with a kill-after deadline", () => {
+  assert.deepEqual(Mix.mixReadArgv("/tmp/hearth/mix.json", Mix.maxMixText()), [
+    "timeout",
+    "--kill-after=1s",
+    String(Mix.mixReadDeadlineSec()) + "s",
+    "head",
+    "-c",
+    String(Mix.maxMixText() + 1),
+    "--",
+    "/tmp/hearth/mix.json"
+  ])
+  assert.deepEqual(Mix.mixReadArgv("", Mix.maxMixText()), [])
+  assert.deepEqual(Mix.mixReadArgv("-mix.json", Mix.maxMixText()), [])
+})
+
+test("mixGuardArgv rejects a FIFO and accepts a regular file", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hearth-mix-"))
+  const fifo = path.join(dir, "fifo.json")
+  const file = path.join(dir, "mix.json")
+  fs.mkfifoSync(fifo)
+  fs.writeFileSync(file, "{\"playing\":false}\n")
+  try {
+    const fifoArgv = Mix.mixGuardArgv(fifo)
+    const fileArgv = Mix.mixGuardArgv(file)
+    const fifoResult = spawnSync(fifoArgv[0], fifoArgv.slice(1))
+    const fileResult = spawnSync(fileArgv[0], fileArgv.slice(1))
+    assert.notEqual(fifoResult.status, 0)
+    assert.equal(fileResult.status, 0)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("mixReadArgv exits on a FIFO instead of blocking", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hearth-mix-"))
+  const fifo = path.join(dir, "mix.json")
+  fs.mkfifoSync(fifo)
+  const argv = Mix.mixReadArgv(fifo, Mix.maxMixText())
+  const started = Date.now()
+  const result = spawnSync(argv[0], argv.slice(1), { timeout: 8000, encoding: "utf8" })
+  const elapsed = Date.now() - started
+  fs.rmSync(dir, { recursive: true, force: true })
+  assert.ok(elapsed < 5000, "FIFO read must return before 5s, took " + elapsed + "ms")
+  assert.notEqual(result.status, 0)
+})
+
+test("mixReadArgv returns a regular file and stops past the byte cap", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hearth-mix-"))
+  const file = path.join(dir, "mix.json")
+  const body = JSON.stringify({ playing: true, masterVolume: 0.5, sounds: {} })
+  fs.writeFileSync(file, body)
+  try {
+    const argv = Mix.mixReadArgv(file, Mix.maxMixText())
+    const result = spawnSync(argv[0], argv.slice(1), { encoding: "utf8" })
+    assert.equal(result.status, 0)
+    assert.equal(result.stdout, body)
+    const huge = path.join(dir, "huge.json")
+    fs.writeFileSync(huge, "x".repeat(Mix.maxMixText() + 40))
+    const capped = Mix.mixReadArgv(huge, Mix.maxMixText())
+    const cut = spawnSync(capped[0], capped.slice(1), { encoding: "utf8" })
+    assert.equal(cut.status, 0)
+    assert.equal(cut.stdout.length, Mix.maxMixText() + 1)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test("serializeMix round-trips through parseMix", () => {

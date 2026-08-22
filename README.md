@@ -16,7 +16,7 @@ settles dimly when you pause.
 - Omarchy 4 with the Quickshell shell
 - [`mpv`](https://mpv.io/) on `PATH` (playback). The panel still opens without it and shows an install hint.
 - `python3` on `PATH` (used only to send volume commands to mpv over a unix socket)
-- `mkdir` and `head` from coreutils
+- `mkdir`, `head`, `test`, and `timeout` from coreutils
 
 No network calls. No secrets. Bundled loops are the recordings shipped with
 Blanket 0.8.0; authors and licenses are in
@@ -102,8 +102,11 @@ omarchy-shell io.github.cempack.hearth close
   helper script; the socket path is built from a safe sound id under
   `XDG_RUNTIME_DIR`.
 - State JSON stores only play/pause, volumes, and the last preset name.
-  Reads of `mix.json` are capped with `head -c` and rejected if larger than
-  8KiB; the parser copies only the fourteen catalog voices.
+  Reads of `mix.json` run only after `test -f` confirms a regular file, are
+  capped with `timeout` plus `head -c`, and are rejected if larger than
+  8KiB; the parser copies only the fourteen catalog voices. A FIFO or hung
+  read cannot block the shell: the child is deadline-killed and the reload
+  gate does not restart around it.
 
 ## Tests
 
