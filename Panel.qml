@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Catalog.js" as Catalog
 import "Ambiance.js" as Ambiance
@@ -12,14 +13,16 @@ Panel {
 
   property var anchorItem: null
   property var hostWidget: null
+  property var serviceOverride: null
   readonly property var barIdentity: hostWidget || root
-  readonly property var service: bar && bar.shell && bar.shell.serviceFor
-    ? bar.shell.serviceFor("io.github.cempack.hearth") : null
+  readonly property var service: serviceOverride !== null ? serviceOverride
+    : (bar && bar.shell && bar.shell.serviceFor
+      ? bar.shell.serviceFor("io.github.cempack.hearth") : null)
 
   property int selectedIndex: 0
   property bool cursorActive: false
 
-  readonly property color foreground: bar ? bar.foreground : Color.foreground
+  readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
   readonly property color dim: Qt.rgba(foreground.r, foreground.g, foreground.b, 0.78)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
   readonly property var catalog: service ? service.catalog : Catalog.builtins()
@@ -140,6 +143,17 @@ Panel {
           if (root.service) root.service.togglePlay()
         } else if (t === " ") {
           root.activateCursor()
+        } else if ((t === "+" || t === "=" || t === "-") && root.service && root.cursorActive && root.catalog.length > 0) {
+          root.clampCursor()
+          var sound = root.catalog[root.selectedIndex]
+          if (sound) {
+            var cur = root.service.soundVolume(sound.id)
+            var next = Math.max(0, Math.min(1, cur + (t === "-" ? -0.05 : 0.05)))
+            root.service.setVolume(sound.id, next)
+          }
+        } else if ((t === "[" || t === "]") && root.service) {
+          var nextMaster = Math.max(0, Math.min(1, root.service.masterVolume + (t === "[" ? -0.05 : 0.05)))
+          root.service.setMasterVolume(nextMaster)
         }
       }
 
@@ -197,6 +211,7 @@ Panel {
             width: parent.width
             wrapMode: Text.WordWrap
             text: "Install mpv to hear the mix. Sounds stay in the panel until it is available."
+            textFormat: Text.PlainText
             color: root.dim
             font.family: root.fontFamily
             font.pixelSize: Style.font.body
@@ -213,6 +228,7 @@ Panel {
               Text {
                 id: masterHeader
                 text: "MASTER"
+                textFormat: Text.PlainText
                 color: root.dim
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.caption
@@ -225,6 +241,7 @@ Panel {
               Text {
                 id: masterPercent
                 text: Math.round((masterSlider.dragging ? masterSlider.liveValue : (service ? service.masterVolume : 1)) * 100) + "%"
+                textFormat: Text.PlainText
                 color: root.dim
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.caption
@@ -252,6 +269,7 @@ Panel {
 
             Text {
               text: "PRESETS"
+              textFormat: Text.PlainText
               color: root.dim
               font.family: root.fontFamily
               font.pixelSize: Style.font.caption
@@ -274,7 +292,7 @@ Panel {
                   bordered: true
                   selected: service && service.mix && service.mix.lastPreset === modelData.id && service.playing
                   foreground: root.foreground
-                  accent: Color.accent
+                  accent: Commons.Color.accent
                   fontFamily: root.fontFamily
                   onClicked: if (root.service) root.service.applyPreset(modelData.id)
                 }
@@ -292,6 +310,7 @@ Panel {
 
               Text {
                 text: modelData.label.toUpperCase()
+                textFormat: Text.PlainText
                 color: root.dim
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.caption
@@ -319,10 +338,11 @@ Panel {
                     label: sound ? sound.label : ""
                     lit: service ? service.isSoundOn(modelData) : false
                     playing: service ? service.playing === true : false
+                    active: root.opened
                     volume: service ? service.soundVolume(modelData) : 0.5
                     hasCursor: root.cursorActive && root.selectedIndex === catalogIndex
                     foreground: root.foreground
-                    accent: Color.accent
+                    accent: Commons.Color.accent
                     tint: root.tileTint(modelData)
                     fontFamily: root.fontFamily
                     onToggled: {

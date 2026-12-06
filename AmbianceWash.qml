@@ -23,10 +23,10 @@ Item {
     opacity: 0.1 + root.intensity * (root.live ? 0.32 : 0.14)
 
     Behavior on color {
-      ColorAnimation { duration: 700; easing.type: Easing.InOutSine }
+      ColorAnimation { duration: Style.duration(700); easing.type: Easing.InOutSine }
     }
     Behavior on opacity {
-      NumberAnimation { duration: 480; easing.type: Easing.OutCubic }
+      NumberAnimation { duration: Style.duration(480); easing.type: Easing.OutCubic }
     }
   }
 
@@ -108,22 +108,22 @@ Item {
     scale: pulse
 
     Behavior on opacity {
-      NumberAnimation { duration: 420; easing.type: Easing.OutCubic }
+      NumberAnimation { duration: Style.duration(420); easing.type: Easing.OutCubic }
     }
 
     NumberAnimation on wander {
-      running: blob.motion && blob.energy > 0.04
+      running: blob.motion && blob.energy > 0.04 && Style.duration(1000) > 0
       from: 0
       to: 1
-      duration: blob.live ? 7200 : 14000
+      duration: Style.duration(blob.live ? 7200 : 14000)
       loops: Animation.Infinite
     }
 
     SequentialAnimation on pulse {
-      running: blob.motion && blob.live
+      running: blob.motion && blob.live && Style.duration(1000) > 0
       loops: Animation.Infinite
-      NumberAnimation { to: 1.06; duration: 2200 + blob.phase * 500; easing.type: Easing.InOutSine }
-      NumberAnimation { to: 0.94; duration: 2600 + blob.phase * 400; easing.type: Easing.InOutSine }
+      NumberAnimation { to: 1.06; duration: Style.duration(2200 + blob.phase * 500); easing.type: Easing.InOutSine }
+      NumberAnimation { to: 0.94; duration: Style.duration(2600 + blob.phase * 400); easing.type: Easing.InOutSine }
     }
 
     onLiveChanged: if (!live) pulse = 1

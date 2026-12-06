@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.cempack.hearth",
   "name": "Hearth",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "Elliot Moreau",
   "license": "MIT",
   "description": "Mix Blanket's ambient loops from the Omarchy bar.",

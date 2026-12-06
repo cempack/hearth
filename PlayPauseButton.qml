@@ -1,12 +1,13 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 BorderSurface {
   id: root
 
   property bool playing: false
-  property color foreground: Color.foreground
+  property color foreground: Commons.Color.foreground
   property string fontFamily: Style.font.family
 
   signal clicked()
@@ -18,8 +19,8 @@ BorderSurface {
   radius: Style.cornerRadius
 
   readonly property bool hot: mouse.containsMouse
-  color: hot ? Style.hoverFillFor(root.foreground, Color.accent) : "transparent"
-  borderSpec: Border.controlSpec(root.hot ? "hover-cursor" : "normal", root.foreground, Color.accent)
+  color: hot ? Style.hoverFillFor(root.foreground, Commons.Color.accent) : "transparent"
+  borderSpec: Border.controlSpec(root.hot ? "hover-cursor" : "normal", root.foreground, Commons.Color.accent)
 
   OpticalGlyph {
     anchors.fill: parent

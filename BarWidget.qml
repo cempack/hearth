@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 BarWidget {
@@ -17,7 +18,7 @@ BarWidget {
   readonly property var wash: service && service.wash ? service.wash : null
   readonly property color washColor: wash
     ? Qt.rgba(wash.r, wash.g, wash.b, 1)
-    : Color.accent
+    : Commons.Color.accent
 
   function injectPanel() {
     var target = panelLoader.item
@@ -57,8 +58,10 @@ BarWidget {
     if (service && service.togglePlay) service.togglePlay()
   }
 
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  // A top or bottom bar gives the widget one icon slot of width and the bar's
+  // thickness of height; a left or right bar (root.vertical) swaps the two.
+  implicitWidth: root.vertical ? Math.max(button.implicitWidth, root.barSize) : button.implicitWidth
+  implicitHeight: root.vertical ? button.implicitHeight : Math.max(button.implicitHeight, root.barSize)
 
   onBarChanged: injectPanel()
   onSettingsChanged: injectPanel()

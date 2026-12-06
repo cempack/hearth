@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 Item {
@@ -10,11 +11,12 @@ Item {
   property string label: ""
   property bool lit: false
   property bool playing: false
+  property bool active: true
   property bool hasCursor: false
   property real volume: 0.5
   property real tileWidth: Style.space(80)
-  property color foreground: Color.foreground
-  property color accent: Color.accent
+  property color foreground: Commons.Color.foreground
+  property color accent: Commons.Color.accent
   property color tint: accent
   property string fontFamily: Style.font.family
 
@@ -38,14 +40,15 @@ Item {
   property real bloomPulse: 1
 
   SequentialAnimation on bloomPulse {
-    running: root.lit && root.playing
+    running: root.lit && root.playing && root.active && Style.duration(1800) > 0
     loops: Animation.Infinite
-    NumberAnimation { to: 1.08; duration: 1800; easing.type: Easing.InOutSine }
-    NumberAnimation { to: 0.94; duration: 2200; easing.type: Easing.InOutSine }
+    NumberAnimation { to: 1.08; duration: Style.duration(1800); easing.type: Easing.InOutSine }
+    NumberAnimation { to: 0.94; duration: Style.duration(2200); easing.type: Easing.InOutSine }
   }
 
   onLitChanged: if (!lit) bloomPulse = 1
   onPlayingChanged: if (!playing) bloomPulse = 1
+  onActiveChanged: if (!active) bloomPulse = 1
 
   Column {
     id: tileColumn
@@ -68,10 +71,10 @@ Item {
         visible: opacity > 0.02
 
         Behavior on opacity {
-          NumberAnimation { duration: 280; easing.type: Easing.OutCubic }
+          NumberAnimation { duration: Style.duration(280); easing.type: Easing.OutCubic }
         }
         Behavior on color {
-          ColorAnimation { duration: 420; easing.type: Easing.InOutSine }
+          ColorAnimation { duration: Style.duration(420); easing.type: Easing.InOutSine }
         }
       }
 
@@ -134,6 +137,7 @@ Item {
       width: parent.width
       horizontalAlignment: Text.AlignHCenter
       text: root.label
+      textFormat: Text.PlainText
       color: root.mark
       font.family: root.fontFamily
       font.pixelSize: Style.font.caption
