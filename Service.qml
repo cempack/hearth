@@ -129,6 +129,12 @@ Item {
     applyMix(Mix.setMasterVolume(mix, volume))
   }
 
+  function clearMix() {
+    var next = Mix.emptyMix()
+    next.masterVolume = masterVolume
+    applyMix(next)
+  }
+
   function isSoundOn(id) {
     return Mix.isSoundOn(mix, id)
   }

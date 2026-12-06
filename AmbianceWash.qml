@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Shapes
 import qs.Commons
 
+// Soft atmospheric glow concentrated behind the top of the panel.
+// Fades gently into the dark Omarchy popup surface instead of tinting the whole card.
 Item {
   id: root
 
@@ -17,24 +19,31 @@ Item {
 
   clip: true
 
+  // Subtle top-down veil that fades to transparent well above the middle.
   Rectangle {
-    anchors.fill: parent
-    color: Qt.rgba(root.red, root.green, root.blue, 1)
-    opacity: 0.1 + root.intensity * (root.live ? 0.32 : 0.14)
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.top: parent.top
+    height: Math.min(parent.height * 0.45, Style.space(220))
+    opacity: root.live ? (0.10 + root.intensity * 0.14) : (0.04 + root.intensity * 0.06)
+    visible: opacity > 0.01
 
-    Behavior on color {
-      ColorAnimation { duration: Style.duration(700); easing.type: Easing.InOutSine }
+    gradient: Gradient {
+      GradientStop { position: 0.0; color: Qt.rgba(root.red, root.green, root.blue, 1) }
+      GradientStop { position: 0.55; color: Qt.rgba(root.red, root.green, root.blue, 0.28) }
+      GradientStop { position: 1.0; color: Qt.rgba(root.red, root.green, root.blue, 0) }
     }
+
     Behavior on opacity {
-      NumberAnimation { duration: Style.duration(480); easing.type: Easing.OutCubic }
+      NumberAnimation { duration: Style.duration(420); easing.type: Easing.OutCubic }
     }
   }
 
   WashBlob {
-    restX: parent.width * -0.08
-    restY: parent.height * -0.18
-    blobWidth: parent.width * 0.92
-    blobHeight: parent.height * 0.62
+    restX: parent.width * -0.14
+    restY: parent.height * -0.22
+    blobWidth: parent.width * 0.85
+    blobHeight: parent.height * 0.42
     phase: 0.12
     field: root.fields[0] || null
     fallbackRed: root.red
@@ -46,31 +55,31 @@ Item {
   }
 
   WashBlob {
-    restX: parent.width * 0.38
-    restY: parent.height * 0.18
+    restX: parent.width * 0.34
+    restY: parent.height * -0.18
     blobWidth: parent.width * 0.78
-    blobHeight: parent.height * 0.55
+    blobHeight: parent.height * 0.38
     phase: 0.47
     field: root.fields[1] || null
     fallbackRed: root.red
     fallbackGreen: root.green
     fallbackBlue: root.blue
-    energy: root.intensity * 0.85
+    energy: root.intensity * 0.82
     live: root.live
     motion: root.motion
   }
 
   WashBlob {
-    restX: parent.width * -0.12
-    restY: parent.height * 0.48
-    blobWidth: parent.width * 0.86
-    blobHeight: parent.height * 0.58
+    restX: parent.width * 0.08
+    restY: parent.height * -0.06
+    blobWidth: parent.width * 0.72
+    blobHeight: parent.height * 0.32
     phase: 0.81
     field: root.fields[2] || null
     fallbackRed: root.red
     fallbackGreen: root.green
     fallbackBlue: root.blue
-    energy: root.intensity * 0.7
+    energy: root.intensity * 0.65
     live: root.live
     motion: root.motion
   }
@@ -96,15 +105,15 @@ Item {
     readonly property real fieldRed: field ? field.r : fallbackRed
     readonly property real fieldGreen: field ? field.g : fallbackGreen
     readonly property real fieldBlue: field ? field.b : fallbackBlue
-    readonly property real travel: live ? Math.max(22, width * 0.12) : Math.max(10, width * 0.05)
+    readonly property real travel: live ? Math.max(16, width * 0.12) : Math.max(8, width * 0.05)
     readonly property real weight: field && field.weight ? field.weight : energy
 
     x: restX + Math.cos((wander + phase) * Math.PI * 2) * travel
-    y: restY + Math.sin((wander + phase * 1.6) * Math.PI * 2) * travel * 0.7
+    y: restY + Math.sin((wander + phase * 1.6) * Math.PI * 2) * travel * 0.6
     width: blobWidth
     height: blobHeight
-    opacity: (0.28 + energy * 0.48) * (0.55 + weight * 0.4) * pulse
-    visible: opacity > 0.02
+    opacity: (live ? 0.14 + energy * 0.16 : 0.06 + energy * 0.08) * (0.55 + weight * 0.45) * pulse
+    visible: opacity > 0.015
     scale: pulse
 
     Behavior on opacity {
@@ -122,8 +131,8 @@ Item {
     SequentialAnimation on pulse {
       running: blob.motion && blob.live && Style.duration(1000) > 0
       loops: Animation.Infinite
-      NumberAnimation { to: 1.06; duration: Style.duration(2200 + blob.phase * 500); easing.type: Easing.InOutSine }
-      NumberAnimation { to: 0.94; duration: Style.duration(2600 + blob.phase * 400); easing.type: Easing.InOutSine }
+      NumberAnimation { to: 1.05; duration: Style.duration(2200 + blob.phase * 500); easing.type: Easing.InOutSine }
+      NumberAnimation { to: 0.95; duration: Style.duration(2600 + blob.phase * 400); easing.type: Easing.InOutSine }
     }
 
     onLiveChanged: if (!live) pulse = 1
@@ -143,11 +152,11 @@ Item {
 
           GradientStop {
             position: 0
-            color: Qt.rgba(blob.fieldRed, blob.fieldGreen, blob.fieldBlue, 0.88)
+            color: Qt.rgba(blob.fieldRed, blob.fieldGreen, blob.fieldBlue, 0.85)
           }
           GradientStop {
-            position: 0.42
-            color: Qt.rgba(blob.fieldRed, blob.fieldGreen, blob.fieldBlue, 0.36)
+            position: 0.45
+            color: Qt.rgba(blob.fieldRed, blob.fieldGreen, blob.fieldBlue, 0.28)
           }
           GradientStop {
             position: 1

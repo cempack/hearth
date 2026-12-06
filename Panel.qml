@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -23,16 +24,29 @@ Panel {
   property bool cursorActive: false
 
   readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
-  readonly property color dim: Qt.rgba(foreground.r, foreground.g, foreground.b, 0.78)
+  readonly property color dim: Qt.rgba(foreground.r, foreground.g, foreground.b, 0.62)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
   readonly property var catalog: service ? service.catalog : Catalog.builtins()
   readonly property var groups: Catalog.groups() // Nature, Travel, Interiors, Noise
   readonly property var presets: Catalog.presets()
   readonly property int columns: 4
-  readonly property real tileGap: Style.space(8)
+  readonly property real tileGap: Style.space(6)
   readonly property var wash: service && service.wash ? service.wash : Ambiance.washFromMix(null, Catalog)
   readonly property color washColor: Qt.rgba(wash.r, wash.g, wash.b, 1)
   readonly property bool mixing: service ? service.mixing === true : false
+  readonly property int activeCount: {
+    if (!service) return 0
+    if (service.activeCount !== undefined) return Number(service.activeCount) || 0
+    var n = 0
+    for (var i = 0; i < catalog.length; i++) if (service.isSoundOn(catalog[i].id)) n += 1
+    return n
+  }
+  readonly property string heroMeta: {
+    if (!service) return "Quiet"
+    var name = String(service.sceneName || "Quiet")
+    if (activeCount <= 0) return "Quiet"
+    return name + " · " + activeCount + (activeCount === 1 ? " sound" : " sounds")
+  }
 
   function open() {
     setCenterHoverRevealSuppressed(false)
@@ -116,6 +130,17 @@ Panel {
     return Qt.rgba(tint.r, tint.g, tint.b, 1)
   }
 
+  function masterGlyph(v) {
+    if (v <= 0.001) return "󰝟"
+    if (v < 0.45) return "󰖀"
+    return "󰕾"
+  }
+
+  function groupById(id) {
+    for (var i = 0; i < groups.length; i++) if (groups[i].id === id) return groups[i]
+    return { id: id, label: "", soundIds: [] }
+  }
+
   KeyboardPanel {
     id: panel
     anchorItem: root.anchorItem
@@ -124,8 +149,8 @@ Panel {
     open: root.opened
     focusTarget: keyCatcher
     padding: 0
-    contentWidth: panel.fittedContentWidth(Style.space(420))
-    contentHeight: panel.fittedContentHeight(contentColumn.implicitHeight + Style.spacing.popupPadding * 2, Style.space(640))
+    contentWidth: panel.fittedContentWidth(Style.space(396))
+    contentHeight: panel.fittedContentHeight(contentColumn.implicitHeight + Style.spacing.popupPadding * 2, Style.space(660))
 
     PanelKeyCatcher {
       id: keyCatcher
@@ -154,6 +179,8 @@ Panel {
         } else if ((t === "[" || t === "]") && root.service) {
           var nextMaster = Math.max(0, Math.min(1, root.service.masterVolume + (t === "[" ? -0.05 : 0.05)))
           root.service.setMasterVolume(nextMaster)
+        } else if ((t === "x" || t === "X") && root.service && root.service.clearMix) {
+          root.service.clearMix()
         }
       }
 
@@ -174,22 +201,25 @@ Panel {
         flickableDirection: Flickable.VerticalFlick
         interactive: contentHeight > height
 
+        readonly property real cellWidth: Math.max(Style.space(64), Math.floor((width - (root.columns - 1) * root.tileGap) / root.columns))
+
         Column {
           id: contentColumn
           width: panelFlick.width
-          spacing: Style.space(16)
+          spacing: Style.space(12)
 
+          // ── Header ──────────────────────────────────────────────────────────
           PanelHero {
             width: parent.width
             title: "Hearth"
-            meta: service ? service.sceneName : "Quiet"
+            meta: root.heroMeta
             detail: ""
             foreground: root.foreground
             fontFamily: root.fontFamily
             iconComponent: Component {
               HearthIcon {
-                iconSize: Style.font.heading
-                fontSize: Style.font.title
+                iconSize: Style.font.display
+                fontSize: Style.font.display
                 fontFamily: root.fontFamily
                 color: root.foreground
                 washColor: root.washColor
@@ -197,11 +227,27 @@ Panel {
               }
             }
             trailingControl: Component {
-              PlayPauseButton {
-                playing: service ? service.playing === true : false
-                foreground: root.foreground
-                fontFamily: root.fontFamily
-                onClicked: if (root.service) root.service.togglePlay()
+              Row {
+                spacing: Style.space(6)
+
+                PanelActionButton {
+                  anchors.verticalCenter: parent.verticalCenter
+                  visible: root.activeCount > 0 && root.service && typeof root.service.clearMix === "function"
+                  iconText: "󰅖"
+                  tooltipText: "Clear mix (x)"
+                  foreground: root.dim
+                  hoverColor: root.foreground
+                  fontFamily: root.fontFamily
+                  onClicked: if (root.service && root.service.clearMix) root.service.clearMix()
+                }
+
+                PlayPauseButton {
+                  anchors.verticalCenter: parent.verticalCenter
+                  playing: service ? service.playing === true : false
+                  foreground: root.foreground
+                  fontFamily: root.fontFamily
+                  onClicked: if (root.service) root.service.togglePlay()
+                }
               }
             }
           }
@@ -214,156 +260,194 @@ Panel {
             textFormat: Text.PlainText
             color: root.dim
             font.family: root.fontFamily
-            font.pixelSize: Style.font.body
+            font.pixelSize: Style.font.caption
           }
 
-          Column {
+          // ── Master volume ───────────────────────────────────────────────────
+          RowLayout {
             width: parent.width
-            spacing: Style.space(6)
+            spacing: Style.space(8)
 
-            Item {
-              width: parent.width
-              implicitHeight: Math.max(masterHeader.implicitHeight, masterPercent.implicitHeight)
-
-              Text {
-                id: masterHeader
-                text: "MASTER"
-                textFormat: Text.PlainText
-                color: root.dim
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.caption
-                font.bold: true
-                font.letterSpacing: 1.2
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-              }
-
-              Text {
-                id: masterPercent
-                text: Math.round((masterSlider.dragging ? masterSlider.liveValue : (service ? service.masterVolume : 1)) * 100) + "%"
-                textFormat: Text.PlainText
-                color: root.dim
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.caption
-                font.bold: true
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-              }
+            Text {
+              readonly property real val: masterSlider.dragging ? masterSlider.liveValue : (service ? service.masterVolume : 1)
+              text: root.masterGlyph(val)
+              textFormat: Text.PlainText
+              color: root.dim
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.body
             }
 
             PanelSlider {
               id: masterSlider
+              Layout.fillWidth: true
               bar: root.bar
-              width: parent.width
               minimum: 0
               maximum: 1
               step: 0.05
               value: service ? service.masterVolume : 1
               onMoved: function(v) { if (root.service) root.service.setMasterVolume(v) }
             }
-          }
-
-          Column {
-            width: parent.width
-            spacing: Style.space(10)
 
             Text {
-              text: "PRESETS"
+              id: masterPercent
+              Layout.minimumWidth: Style.space(32)
+              horizontalAlignment: Text.AlignRight
+              text: Math.round((masterSlider.dragging ? masterSlider.liveValue : (service ? service.masterVolume : 1)) * 100) + "%"
               textFormat: Text.PlainText
               color: root.dim
               font.family: root.fontFamily
               font.pixelSize: Style.font.caption
-              font.bold: true
-              font.letterSpacing: 1.2
             }
+          }
 
-            Flow {
-              width: parent.width
-              spacing: Style.space(8)
+          // ── Presets: balanced 4×2 grid aligned with the 4 sound columns ─────
+          Grid {
+            width: parent.width
+            columns: root.columns
+            columnSpacing: root.tileGap
+            rowSpacing: root.tileGap
 
-              Repeater {
-                model: root.presets
-                Button {
-                  required property var modelData
-                  text: modelData.label
-                  fontSize: Style.font.caption
-                  horizontalPadding: Style.spacing.sm
-                  verticalPadding: Style.spacing.controlPaddingY
-                  bordered: true
-                  selected: service && service.mix && service.mix.lastPreset === modelData.id && service.playing
-                  foreground: root.foreground
-                  accent: Commons.Color.accent
-                  fontFamily: root.fontFamily
-                  onClicked: if (root.service) root.service.applyPreset(modelData.id)
-                }
+            Repeater {
+              model: root.presets
+              Button {
+                required property var modelData
+                readonly property bool isCurrent: !!(service && service.mix && service.mix.lastPreset === modelData.id && service.playing)
+                width: panelFlick.cellWidth
+                text: modelData.label
+                fontSize: Style.font.caption
+                horizontalPadding: Style.space(4)
+                verticalPadding: Style.space(5)
+                bordered: isCurrent
+                selected: isCurrent
+                background: isCurrent ? "transparent" : Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.04)
+                foreground: root.foreground
+                accent: Commons.Color.accent
+                fontFamily: root.fontFamily
+                onClicked: if (root.service) root.service.applyPreset(modelData.id)
               }
             }
           }
 
-          Repeater {
-            model: root.groups
+          // ── Nature (7) & Travel (3) on the same 4-column grid ───────────────
+          SoundGroupBlock {
+            width: parent.width
+            group: root.groupById("nature")
+            cellWidth: panelFlick.cellWidth
+          }
 
-            Column {
-              required property var modelData
-              width: contentColumn.width
-              spacing: Style.space(10)
+          SoundGroupBlock {
+            width: parent.width
+            group: root.groupById("travel")
+            cellWidth: panelFlick.cellWidth
+          }
 
-              Text {
-                text: modelData.label.toUpperCase()
-                textFormat: Text.PlainText
-                color: root.dim
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.caption
-                font.bold: true
-                font.letterSpacing: 1.2
-              }
+          // ── Interiors (2) + Noise (2) side by side on the 4-column grid ─────
+          Row {
+            width: parent.width
+            spacing: root.tileGap
 
-              Grid {
-                width: parent.width
-                columns: Catalog.groupColumns(modelData.soundIds.length)
-                columnSpacing: root.tileGap
-                rowSpacing: Style.space(14)
-                horizontalItemAlignment: Grid.AlignHCenter
-                verticalItemAlignment: Grid.AlignTop
+            SoundGroupBlock {
+              width: panelFlick.cellWidth * 2 + root.tileGap
+              group: root.groupById("interiors")
+              groupCols: 2
+              cellWidth: panelFlick.cellWidth
+            }
 
-                Repeater {
-                  model: modelData.soundIds
-                  SoundTile {
-                    required property var modelData
-                    readonly property var sound: root.soundById(modelData)
-                    readonly property int catalogIndex: root.soundIndex(modelData)
-                    readonly property int visualColumns: parent.columns
-                    tileWidth: Math.max(Style.space(64), Math.floor((parent.width - (visualColumns - 1) * parent.columnSpacing) / visualColumns))
-                    glyph: sound ? sound.glyph : ""
-                    label: sound ? sound.label : ""
-                    lit: service ? service.isSoundOn(modelData) : false
-                    playing: service ? service.playing === true : false
-                    active: root.opened
-                    volume: service ? service.soundVolume(modelData) : 0.5
-                    hasCursor: root.cursorActive && root.selectedIndex === catalogIndex
-                    foreground: root.foreground
-                    accent: Commons.Color.accent
-                    tint: root.tileTint(modelData)
-                    fontFamily: root.fontFamily
-                    onToggled: {
-                      root.selectedIndex = catalogIndex
-                      root.cursorActive = true
-                      if (root.service) root.service.toggleSound(modelData)
-                    }
-                    onVolumeAdjusted: function(value) {
-                      root.selectedIndex = catalogIndex
-                      root.cursorActive = true
-                      if (root.service) root.service.setVolume(modelData, value)
-                    }
-                  }
+            SoundGroupBlock {
+              width: panelFlick.cellWidth * 2 + root.tileGap
+              group: root.groupById("noise")
+              groupCols: 2
+              cellWidth: panelFlick.cellWidth
+            }
+          }
+
+          // ── Quiet footer hints ──────────────────────────────────────────────
+          PanelSeparator {
+            width: parent.width
+            foreground: root.foreground
+            strength: 0.08
+          }
+
+          Row {
+            width: parent.width
+            spacing: Style.space(10)
+
+            Repeater {
+              model: [["␣", "toggle"], ["±", "volume"], ["[ ]", "master"], ["p", service && service.playing ? "pause" : "play"]]
+              Row {
+                required property var modelData
+                spacing: Style.space(4)
+                Text {
+                  text: modelData[0]
+                  textFormat: Text.PlainText
+                  color: root.foreground
+                  opacity: 0.85
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.caption
+                  font.bold: true
+                }
+                Text {
+                  text: modelData[1]
+                  textFormat: Text.PlainText
+                  color: root.dim
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.caption
                 }
               }
             }
           }
+        }
+      }
+    }
+  }
 
-          Item {
-            width: 1
-            height: Style.space(4)
+  component SoundGroupBlock: Column {
+    id: groupBlock
+    property var group: ({ label: "", soundIds: [] })
+    property int groupCols: root.columns
+    property real cellWidth: Style.space(86)
+    spacing: Style.space(6)
+
+    PanelSectionHeader {
+      width: parent.width
+      text: String(groupBlock.group.label || "")
+      foreground: root.foreground
+      fontFamily: root.fontFamily
+    }
+
+    Grid {
+      width: parent.width
+      columns: groupBlock.groupCols
+      columnSpacing: root.tileGap
+      rowSpacing: root.tileGap
+
+      Repeater {
+        model: groupBlock.group.soundIds || []
+        SoundTile {
+          required property var modelData
+          readonly property var sound: root.soundById(modelData)
+          readonly property int catalogIndex: root.soundIndex(modelData)
+          tileWidth: groupBlock.cellWidth
+          glyph: sound ? sound.glyph : ""
+          label: sound ? sound.label : ""
+          lit: service ? service.isSoundOn(modelData) : false
+          playing: service ? service.playing === true : false
+          active: root.opened
+          volume: service ? service.soundVolume(modelData) : 0.5
+          hasCursor: root.cursorActive && root.selectedIndex === catalogIndex
+          foreground: root.foreground
+          accent: Commons.Color.accent
+          tint: root.tileTint(modelData)
+          fontFamily: root.fontFamily
+          onToggled: {
+            root.selectedIndex = catalogIndex
+            root.cursorActive = true
+            if (root.service) root.service.toggleSound(modelData)
+          }
+          onVolumeAdjusted: function(value) {
+            root.selectedIndex = catalogIndex
+            root.cursorActive = true
+            if (root.service) root.service.setVolume(modelData, value)
           }
         }
       }

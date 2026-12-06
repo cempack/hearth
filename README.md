@@ -6,7 +6,7 @@
 
 <p align="center">
   <img alt="Omarchy plugin" src="https://img.shields.io/badge/Omarchy-plugin-8D8D8D">
-  <img alt="Version 0.1.1" src="https://img.shields.io/badge/version-0.1.1-8D8D8D">
+  <img alt="Version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-8D8D8D">
   <img alt="14 bundled loops" src="https://img.shields.io/badge/sounds-14%20bundled-8D8D8D">
   <img alt="Offline" src="https://img.shields.io/badge/network-none-8D8D8D">
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-8D8D8D">
@@ -38,6 +38,7 @@ Needs [`mpv`](https://mpv.io/) and `python3` on `PATH`. No network calls, no sec
 | `+` / `-` | adjust highlighted sound volume |
 | `[` / `]` | adjust master volume |
 | `p` | play or pause the whole mix |
+| `x` | clear the mix |
 | `Esc` | close |
 
 Your mix is saved in `~/.local/state/omarchy/hearth/mix.json` and resumes across shell restarts.
