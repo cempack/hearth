@@ -1,0 +1,4 @@
+{
+  "name": "Hearth",
+  "install": "command -v mpv >/dev/null && command -v rsync >/dev/null || (sudo apt-get update && sudo apt-get install -y --no-install-recommends mpv rsync)"
+}
